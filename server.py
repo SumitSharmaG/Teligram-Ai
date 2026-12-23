@@ -7,7 +7,7 @@ import time
 from collections import deque
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Deque, Dict, List, Tuple
+from typing import Deque, Dict, List, Set, Tuple
 
 from google import genai
 from google.genai import types
@@ -33,6 +33,17 @@ logger = logging.getLogger(__name__)
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "10000"))
+
+# Comma-separated allowlists (supports numeric IDs and/or @username fallback)
+# Env vars (optional): ALLOWED_DM_ENTRIES, ALLOWED_CHAT_ENTRIES
+ALLOWED_DM_ENTRIES_RAW = os.environ.get("ALLOWED_DM_ENTRIES", "")
+ALLOWED_CHAT_ENTRIES_RAW = os.environ.get("ALLOWED_CHAT_ENTRIES", "")
+STRICT_ALLOWLIST = os.environ.get("STRICT_ALLOWLIST", "true").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
 
 RETENTION_DAYS = 2
 COOLDOWN_SECONDS = 30  # <-- SIRF YAHAN CHANGE KAREIN (seconds mein: 30=30s, 60=1m, 300=5m, 600=10m)
@@ -95,6 +106,57 @@ ABUSE_REGEX = re.compile("|".join(ABUSE_PATTERNS), re.IGNORECASE)
 chat_memory: Dict[int, Deque[Tuple[datetime, str, str]]] = {}
 dm_memory: Dict[int, Deque[Tuple[str, str]]] = {}
 user_last_query: Dict[int, float] = {}
+
+
+def parse_allowlist(raw: str) -> Tuple[Set[int], Set[str]]:
+    ids: Set[int] = set()
+    usernames: Set[str] = set()
+    for part in raw.split(","):
+        item = part.strip()
+        if not item:
+            continue
+        if item.startswith("@"):
+            usernames.add(item[1:].lower())
+        else:
+            try:
+                ids.add(int(item))
+            except ValueError:
+                usernames.add(item.lower())
+    return ids, usernames
+
+
+ALLOWED_DM_IDS, ALLOWED_DM_USERNAMES = parse_allowlist(ALLOWED_DM_ENTRIES_RAW)
+ALLOWED_CHAT_IDS, ALLOWED_CHAT_USERNAMES = parse_allowlist(ALLOWED_CHAT_ENTRIES_RAW)
+
+
+def is_dm_allowed(update: Update) -> bool:
+    if not STRICT_ALLOWLIST:
+        return True
+    if not ALLOWED_DM_IDS and not ALLOWED_DM_USERNAMES:
+        return False
+    user = update.effective_user
+    if not user:
+        return False
+    if user.id in ALLOWED_DM_IDS:
+        return True
+    if user.username and user.username.lower() in ALLOWED_DM_USERNAMES:
+        return True
+    return False
+
+
+def is_chat_allowed(update: Update) -> bool:
+    if not STRICT_ALLOWLIST:
+        return True
+    if not ALLOWED_CHAT_IDS and not ALLOWED_CHAT_USERNAMES:
+        return False
+    chat = update.effective_chat
+    if not chat:
+        return False
+    if chat.id in ALLOWED_CHAT_IDS:
+        return True
+    if chat.username and chat.username.lower() in ALLOWED_CHAT_USERNAMES:
+        return True
+    return False
 
 
 def now_ist() -> datetime:
@@ -194,6 +256,8 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     chat = update.effective_chat
     if not msg or not chat or chat.type not in ("group", "supergroup"):
         return
+    if not is_chat_allowed(update):
+        return
 
     content = (msg.text or msg.caption or "").strip()
     if not content or content.startswith("/"):
@@ -215,6 +279,8 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     user = update.effective_user
     chat = update.effective_chat
     if not msg or not user or not chat or chat.type != "private":
+        return
+    if not is_dm_allowed(update):
         return
 
     text = (msg.text or msg.caption or "").strip()
@@ -274,9 +340,14 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         return
 
     if chat.type == "private":
+        if not is_dm_allowed(update):
+            return
         await msg.reply_text(
             "Hey! Kaise ho? MSBU updates, exams ya aise hi normal baat karni ho to yahin seedha message bhej do."
         )
+        return
+
+    if not is_chat_allowed(update):
         return
 
     mention = format_user_mention(update)
@@ -293,6 +364,11 @@ async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
     chat = update.effective_chat
     if not msg or not user or not chat:
+        return
+    if chat.type == "private":
+        if not is_dm_allowed(update):
+            return
+    elif not is_chat_allowed(update):
         return
 
     mention = format_user_mention(update)
