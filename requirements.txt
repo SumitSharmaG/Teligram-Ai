@@ -1,2 +1,2 @@
-python-telegram-bot==21.6
+python-telegram-bot==3.12.7
 google-genai==1.0.0
