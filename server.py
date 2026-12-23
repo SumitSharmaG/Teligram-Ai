@@ -1,9 +1,11 @@
 import asyncio
 import logging
 import os
+import threading
 import time
 from collections import deque
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Deque, Dict, List, Tuple
 
 from google import genai
@@ -25,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+PORT = int(os.environ.get("PORT", "10000"))
 
 RETENTION_DAYS = 2
 COOLDOWN_SECONDS = 300  # 5 minutes per user
@@ -45,6 +48,24 @@ SYSTEM_INSTRUCTION = (
 # RAM-only storage (no disk file or external DB)
 chat_memory: Dict[int, Deque[Tuple[datetime, str, str]]] = {}
 user_last_query: Dict[int, float] = {}
+
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def log_message(self, format: str, *args) -> None:
+        return
+
+
+def start_temp_port_server() -> None:
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    logger.info("Temp health server listening on port %s", PORT)
 
 
 def get_two_day_messages(chat_id: int) -> List[Tuple[datetime, str, str]]:
@@ -139,6 +160,8 @@ async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 def main() -> None:
     if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY:
         raise RuntimeError("TELEGRAM_BOT_TOKEN aur GEMINI_API_KEY set karein.")
+
+    start_temp_port_server()
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
