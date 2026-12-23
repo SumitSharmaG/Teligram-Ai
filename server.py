@@ -32,7 +32,7 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "10000"))
 
 RETENTION_DAYS = 2
-COOLDOWN_SECONDS = 30  # <-- SIRF YAHAN CHANGE KAREIN (seconds mein: 60=1m, 300=5m, 600=10m)
+COOLDOWN_SECONDS = 30  # <-- SIRF YAHAN CHANGE KAREIN (seconds mein: 30=30s, 60=1m, 300=5m, 600=10m)
 MAX_CONTEXT_MESSAGES = 200
 
 SYSTEM_INSTRUCTION = (
@@ -113,9 +113,6 @@ def contains_abuse(text: str) -> bool:
     normalized = normalize_for_abuse_check(text)
     if ABUSE_REGEX.search(normalized):
         return True
-    # Extra check for heavily masked words like g**d, c***ya, f***
-    if re.search(r"\b(g\w{0,2}d|c\w{2,5}a|b\w{1,3}d|m\w{1,3}d|f\w{1,3}k)\b", normalized):
-        return True
     return False
 
 
@@ -163,15 +160,19 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     chat = update.effective_chat
     if not msg or not chat or chat.type not in ("group", "supergroup"):
         return
-    if not msg.text or msg.text.startswith("/"):
+
+    content = (msg.text or msg.caption or "").strip()
+    if not content or content.startswith("/"):
         return
-    if contains_abuse(msg.text):
+    if contains_abuse(content):
+        logger.info("Skipped message by abuse filter in chat %s", chat.id)
         return
 
     now = datetime.now(timezone.utc)
     buf = chat_memory.setdefault(chat.id, deque(maxlen=MAX_CONTEXT_MESSAGES))
-    sender = update.effective_user.full_name if update.effective_user else "Member"
-    buf.append((now, sender, msg.text[:1000]))
+    sender = update.effective_user.full_name if update.effective_user else "Admin/Channel"
+    buf.append((now, sender, content[:1500]))
+    logger.info("Saved message to RAM (%s total): %s", len(buf), content[:60])
 
 
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -279,7 +280,12 @@ def main() -> None:
     app.add_handler(CommandHandler("start", start_cmd))
     app.add_handler(CommandHandler("AI", ai_cmd))
     app.add_handler(CommandHandler("ai", ai_cmd))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, record_message))
+    app.add_handler(
+        MessageHandler(
+            (filters.TEXT | filters.CAPTION) & ~filters.COMMAND,
+            record_message,
+        )
+    )
 
     logger.info("Bot polling started...")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
