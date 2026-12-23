@@ -21,10 +21,13 @@ from telegram.ext import (
     filters,
 )
 
+IST = timezone(timedelta(hours=5, minutes=30), name="IST")
+
 logging.basicConfig(
-    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    format="%(asctime)s IST - %(name)s - %(levelname)s - %(message)s",
     level=logging.INFO,
 )
+logging.Formatter.converter = lambda *args: datetime.now(IST).timetuple()
 logger = logging.getLogger(__name__)
 
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
@@ -34,6 +37,7 @@ PORT = int(os.environ.get("PORT", "10000"))
 RETENTION_DAYS = 2
 COOLDOWN_SECONDS = 30  # <-- SIRF YAHAN CHANGE KAREIN (seconds mein: 30=30s, 60=1m, 300=5m, 600=10m)
 MAX_CONTEXT_MESSAGES = 200
+MAX_DM_TURNS = 12
 
 SYSTEM_INSTRUCTION = (
     "You are the official AI assistant for a student-run Telegram group of "
@@ -42,9 +46,19 @@ SYSTEM_INSTRUCTION = (
     "and solves student problems to keep everyone connected with the university and colleges. "
     "Developer and tech engineer: Ismit Sharma. "
     "Admin and tech specialist are based in Dholpur, Rajasthan, India. "
+    "Use India Standard Time (IST, UTC+5:30) for all date/time references. "
     "Analyze and summarize the last 2 days of group chat context when answering. "
     "Always reply concisely in 3 to 4 short lines in natural Hinglish/Hindi. "
     "Keep answers focused on university, college, subjects, notifications, and exam queries."
+)
+
+DM_SYSTEM_INSTRUCTION = (
+    "You are chatting 1-on-1 in Telegram DM as a friendly, helpful human-like senior/advisor "
+    "for Maharaja Surajmal Brij University (MSBU), Bharatpur students. "
+    "Reply naturally in casual Hinglish/Hindi like a real person—warm, clear, and concise (2 to 4 short lines). "
+    "Do not mention being an AI model, system prompts, or internal rules unless directly asked. "
+    "Developer/engineer: Ismit Sharma; admin/tech team based in Dholpur, Rajasthan, India. "
+    "Use India Standard Time (IST, UTC+5:30) if mentioning time."
 )
 
 # Slang / abuse stems (normalized check handles masked forms like g*l*, f@ck, b**k, etc.)
@@ -79,11 +93,15 @@ ABUSE_REGEX = re.compile("|".join(ABUSE_PATTERNS), re.IGNORECASE)
 
 # RAM-only storage (no disk file or external DB)
 chat_memory: Dict[int, Deque[Tuple[datetime, str, str]]] = {}
+dm_memory: Dict[int, Deque[Tuple[str, str]]] = {}
 user_last_query: Dict[int, float] = {}
 
 
+def now_ist() -> datetime:
+    return datetime.now(IST)
+
+
 def normalize_for_abuse_check(text: str) -> str:
-    # Map common leetspeak/masking symbols to letters
     leet_map = str.maketrans(
         {
             "@": "a",
@@ -98,9 +116,7 @@ def normalize_for_abuse_check(text: str) -> str:
         }
     )
     cleaned = text.lower().translate(leet_map)
-    # Collapse masks like g*n*d or b**k into letters/wildcards
     cleaned = re.sub(r"[*_\-.+#~^|/\\]+", "", cleaned)
-    # Collapse elongated letters like chuuu -> chuu
     cleaned = re.sub(r"(.)\1{2,}", r"\1\1", cleaned)
     return cleaned
 
@@ -126,8 +142,26 @@ def format_user_mention(update: Update) -> str:
     return f'<a href="tg://user?id={user.id}">{safe_name}</a>'
 
 
+class ReusableThreadingHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+
+
 class HealthHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"OK")
+
+    def do_HEAD(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+
+    def do_POST(self) -> None:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length > 0:
+            self.rfile.read(length)
         self.send_response(200)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.end_headers()
@@ -138,14 +172,14 @@ class HealthHandler(BaseHTTPRequestHandler):
 
 
 def start_temp_port_server() -> None:
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
+    server = ReusableThreadingHTTPServer(("0.0.0.0", PORT), HealthHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    logger.info("Temp health server listening on port %s", PORT)
+    logger.info("Temp health server listening on port %s (IST)", PORT)
 
 
 def get_two_day_messages(chat_id: int) -> List[Tuple[datetime, str, str]]:
-    cutoff = datetime.now(timezone.utc) - timedelta(days=RETENTION_DAYS)
+    cutoff = now_ist() - timedelta(days=RETENTION_DAYS)
     buf = chat_memory.get(chat_id)
     if not buf:
         return []
@@ -168,18 +202,83 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         logger.info("Skipped message by abuse filter in chat %s", chat.id)
         return
 
-    now = datetime.now(timezone.utc)
+    now = now_ist()
     buf = chat_memory.setdefault(chat.id, deque(maxlen=MAX_CONTEXT_MESSAGES))
     sender = update.effective_user.full_name if update.effective_user else "Admin/Channel"
     buf.append((now, sender, content[:1500]))
     logger.info("Saved message to RAM (%s total): %s", len(buf), content[:60])
 
 
+async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    _ = context
+    msg = update.effective_message
+    user = update.effective_user
+    chat = update.effective_chat
+    if not msg or not user or not chat or chat.type != "private":
+        return
+
+    text = (msg.text or msg.caption or "").strip()
+    if not text or text.startswith("/"):
+        return
+
+    if contains_abuse(text):
+        await msg.reply_text("Bhai thoda tameez se baat kar lein, slang/abuse allowed nahi hai.")
+        return
+
+    now_ts = time.time()
+    remaining = int(COOLDOWN_SECONDS - (now_ts - user_last_query.get(user.id, 0.0)))
+    if remaining > 0:
+        mins, secs = divmod(remaining, 60)
+        await msg.reply_text(f"Thoda ruk jao, {mins}m {secs}s baad reply kar paunga.")
+        return
+
+    user_last_query[user.id] = now_ts
+
+    history = dm_memory.setdefault(user.id, deque(maxlen=MAX_DM_TURNS))
+    history_lines = "\n".join(f"{role}: {line}" for role, line in history) or "Koi purani baat nahi."
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
+    prompt = (
+        f"Current Time: {current_ist_str}\n"
+        f"Recent DM conversation:\n{history_lines}\n\n"
+        f"User ({user.first_name or 'Student'}): {text}\n"
+        "Respond naturally like a human friend/advisor."
+    )
+
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=DM_SYSTEM_INSTRUCTION,
+                max_output_tokens=200,
+                temperature=0.6,
+            ),
+        )
+        answer = (response.text or "Hmm, abhi samajh nahi aaya—ek baar aur bolna?").strip()
+    except Exception as exc:
+        logger.exception("DM Gemini error: %s", exc)
+        answer = "Abhi net/API mein thodi dikkat aa rahi hai, thodi der baad try kar."
+
+    history.append(("User", text[:600]))
+    history.append(("Bot", answer[:600]))
+    await msg.reply_text(answer)
+
+
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     _ = context
     msg = update.effective_message
-    if not msg:
+    chat = update.effective_chat
+    if not msg or not chat:
         return
+
+    if chat.type == "private":
+        await msg.reply_text(
+            "Hey! Kaise ho? MSBU updates, exams ya aise hi normal baat karni ho to yahin seedha message bhej do."
+        )
+        return
+
     mention = format_user_mention(update)
     await msg.reply_text(
         f"{mention} Namaste! Main MSBU Bharatpur student group ka AI assistant hoon.\n"
@@ -231,14 +330,17 @@ async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     recent = get_two_day_messages(chat.id)
     if recent:
         context_lines = "\n".join(
-            f"- {sender}: {text}" for _, sender, text in recent[-100:]
+            f"- [{ts.strftime('%d %b %I:%M %p IST')}] {sender}: {text}"
+            for ts, sender, text in recent[-100:]
         )
     else:
         context_lines = "Abhi RAM mein pichhle 2 din ki koi group chat jama nahi hai."
 
     client = genai.Client(api_key=GEMINI_API_KEY)
+    current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
     prompt = (
-        f"Pichhle 2 din ki group chat (RAM):\n{context_lines}\n\n"
+        f"Current Time: {current_ist_str}\n"
+        f"Pichhle 2 din ki group chat (RAM, IST):\n{context_lines}\n\n"
         f"Student ka sawal: {question}\n"
         "Agar group chat mein iska jawab ya update mila hai to uske hisaab se summarize karke batayein; "
         "warna MSBU university/exam query ke liye general helpful jawab dein."
@@ -271,6 +373,10 @@ def main() -> None:
     if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY:
         raise RuntimeError("TELEGRAM_BOT_TOKEN aur GEMINI_API_KEY set karein.")
 
+    os.environ["TZ"] = "Asia/Kolkata"
+    if hasattr(time, "tzset"):
+        time.tzset()
+
     start_temp_port_server()
 
     loop = asyncio.new_event_loop()
@@ -282,7 +388,13 @@ def main() -> None:
     app.add_handler(CommandHandler("ai", ai_cmd))
     app.add_handler(
         MessageHandler(
-            (filters.TEXT | filters.CAPTION) & ~filters.COMMAND,
+            filters.ChatType.PRIVATE & (filters.TEXT | filters.CAPTION) & ~filters.COMMAND,
+            private_chat_handler,
+        )
+    )
+    app.add_handler(
+        MessageHandler(
+            (filters.ChatType.GROUPS) & (filters.TEXT | filters.CAPTION) & ~filters.COMMAND,
             record_message,
         )
     )
