@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 import time
@@ -57,6 +58,7 @@ def get_two_day_messages(chat_id: int) -> List[Tuple[datetime, str, str]]:
 
 
 async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    _ = context
     msg = update.effective_message
     chat = update.effective_chat
     if not msg or not chat or chat.type not in ("group", "supergroup"):
@@ -71,6 +73,7 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    _ = context
     if update.effective_message:
         await update.effective_message.reply_text(
             "Namaste! Main MSBU Bharatpur student group ka AI assistant hoon.\n"
@@ -136,6 +139,9 @@ async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 def main() -> None:
     if not TELEGRAM_BOT_TOKEN or not GEMINI_API_KEY:
         raise RuntimeError("TELEGRAM_BOT_TOKEN aur GEMINI_API_KEY set karein.")
+
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
 
     app = ApplicationBuilder().token(TELEGRAM_BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_cmd))
