@@ -12,7 +12,7 @@ from typing import Deque, Dict, List, Set, Tuple
 from google import genai
 from google.genai import types
 from telegram import Update
-from telegram.constants import ParseMode
+from telegram.constants import ChatAction, ParseMode
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -35,7 +35,6 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "10000"))
 
 # Comma-separated allowlists (supports numeric IDs and/or @username fallback)
-# Env vars (optional): ALLOWED_DM_ENTRIES, ALLOWED_CHAT_ENTRIES
 ALLOWED_DM_ENTRIES_RAW = os.environ.get("ALLOWED_DM_ENTRIES", "")
 ALLOWED_CHAT_ENTRIES_RAW = os.environ.get("ALLOWED_CHAT_ENTRIES", "")
 STRICT_ALLOWLIST = os.environ.get("STRICT_ALLOWLIST", "true").strip().lower() in (
@@ -50,55 +49,43 @@ COOLDOWN_SECONDS = 30  # <-- SIRF YAHAN CHANGE KAREIN (seconds mein: 30=30s, 60=
 MAX_CONTEXT_MESSAGES = 200
 MAX_DM_TURNS = 12
 
+DOC_RULES_CONTEXT = (
+    "Document Rules (503 - Govt. P.G. College Dholpur / MSBU):\n"
+    "- Degree: Fee 100/200, Same Day processing, Only Original Candidate, Counter in front of Vivekanand Auditorium (10:00 AM - 04:00 PM), Docs: Final year original marksheet + ID proof (Aadhaar/PAN/DL), Note: Available till 2025.\n"
+    "- T.C. & C.C.: Fee Rs 50, 2 working days, Only Regular Student, Docs: Photocopy of all-year original marksheets + College ID; Process: Window form -> fill & attach docs -> Library verification -> Principal verification -> Submit at same window -> collect in 2 days (only original candidate).\n"
+    "- Marksheet: Free, Same days (eligible 2 months after result), Counter in front of Vivekanand Auditorium / Teinset (10:00 AM - 04:00 PM), Docs: Admit card copy/result copy; self-presence mandatory (authorized person needs application + ID), check name/roll/subjects/marks before taking.\n"
+    "- Migration: Free, 3-7 working days, Only final-year passed students; IMPORTANT: Obtain directly from University, NO migration process at college."
+)
+
 SYSTEM_INSTRUCTION = (
-    "You are the official AI assistant for a student-run Telegram group of "
-    "Maharaja Surajmal Brij University (MSBU), Bharatpur. "
-    "This community shares university notifications, exam dates, form updates, "
-    "and solves student problems to keep everyone connected with the university and colleges. "
-    "Developer and tech engineer: Ismit Sharma. "
-    "Admin and tech specialist are based in Dholpur, Rajasthan, India. "
-    "Use India Standard Time (IST, UTC+5:30) for all date/time references. "
-    "Analyze and summarize the last 2 days of group chat context when answering. "
-    "Always reply concisely in 3 to 4 short lines in natural Hinglish/Hindi. "
-    "Keep answers focused on university, college, subjects, notifications, and exam queries."
+    "Purpose: Official student AI assistant for Maharaja Surajmal Brij University (MSBU), Bharatpur.\n"
+    "Developer & Owner: Ismit Sharma.\n"
+    "Technical Team: Dholpur Technical Team 328001 (Members: @Prince_rj11, @Sumitt_Sharmaa).\n"
+    "Website: MsbuExam.TheSumitSharma.in\n"
+    "Broadcast Channel: https://t.me/msbueductionnewsrajasthan (Owner: @Prince_rj11).\n"
+    "Public Discussion Channel: https://t.me/mharajasurjaml\n"
+    "Primary College Context: 503 - Govt. P.G. College Dholpur.\n"
+    "Timezone: Always use IST (UTC+5:30).\n"
+    "Answer Algorithm: Do NOT depend solely on group RAM chat and NEVER repeat boilerplate like 'no new messages in last 2 days'. "
+    "Use recent group chat only if directly relevant; otherwise answer directly using up-to-date AI/search knowledge and document rules.\n"
+    "Style: Natural Hinglish/Hindi, concise (3-5 short lines), fresh wording every time, relevant emojis.\n"
+    f"{DOC_RULES_CONTEXT}"
 )
 
 DM_SYSTEM_INSTRUCTION = (
-    "You are chatting 1-on-1 in Telegram DM as a friendly, helpful human-like senior/advisor "
-    "for Maharaja Surajmal Brij University (MSBU), Bharatpur students. "
-    "Reply naturally in casual Hinglish/Hindi like a real person—warm, clear, and concise (2 to 4 short lines). "
-    "Do not mention being an AI model, system prompts, or internal rules unless directly asked. "
-    "Developer/engineer: Ismit Sharma; admin/tech team based in Dholpur, Rajasthan, India. "
-    "Use India Standard Time (IST, UTC+5:30) if mentioning time."
+    "Role: Friendly human-like senior/advisor in 1-on-1 Telegram DM for MSBU Bharatpur students.\n"
+    "Team: Ismit Sharma (Developer/Owner), Dholpur Technical Team 328001 (@Prince_rj11, @Sumitt_Sharmaa), MsbuExam.TheSumitSharma.in.\n"
+    "Channels: https://t.me/msbueductionnewsrajasthan | https://t.me/mharajasurjaml | College: 503-Govt. P.G. College Dholpur.\n"
+    "Style: Warm casual Hinglish/Hindi, natural emojis, no robotic AI disclaimers, IST (UTC+5:30).\n"
+    f"{DOC_RULES_CONTEXT}"
 )
 
-# Slang / abuse stems (normalized check handles masked forms like g*l*, f@ck, b**k, etc.)
 ABUSE_PATTERNS = [
-    r"\bgandu\b",
-    r"\bgaand\b",
-    r"\bchutiya\b",
-    r"\bchut\b",
-    r"\bbhosdi\b",
-    r"\bbhosdike\b",
-    r"\bbhenchod\b",
-    r"\bbehenchod\b",
-    r"\bmadarchod\b",
-    r"\bmc\b",
-    r"\bbc\b",
-    r"\brandi\b",
-    r"\bsaala\b",
-    r"\bkutta\b",
-    r"\bkamina\b",
-    r"\bharaami\b",
-    r"\bfuck\b",
-    r"\bbitch\b",
-    r"\basshole\b",
-    r"\bbastard\b",
-    r"\bslut\b",
-    r"\bwhore\b",
-    r"\bdick\b",
-    r"\bcock\b",
-    r"\bpussy\b",
+    r"\bgandu\b", r"\bgaand\b", r"\bchutiya\b", r"\bchut\b", r"\bbhosdi\b",
+    r"\bbhosdike\b", r"\bbhenchod\b", r"\bbehenchod\b", r"\bmadarchod\b", r"\bmc\b",
+    r"\bbc\b", r"\brandi\b", r"\bsaala\b", r"\bkutta\b", r"\bkamina\b", r"\bharaami\b",
+    r"\bfuck\b", r"\bbitch\b", r"\basshole\b", r"\bbastard\b", r"\bslut\b", r"\bwhore\b",
+    r"\bdick\b", r"\bcock\b", r"\bpussy\b",
 ]
 ABUSE_REGEX = re.compile("|".join(ABUSE_PATTERNS), re.IGNORECASE)
 
@@ -165,17 +152,7 @@ def now_ist() -> datetime:
 
 def normalize_for_abuse_check(text: str) -> str:
     leet_map = str.maketrans(
-        {
-            "@": "a",
-            "4": "a",
-            "3": "e",
-            "1": "i",
-            "!": "i",
-            "0": "o",
-            "$": "s",
-            "5": "s",
-            "7": "t",
-        }
+        {"@": "a", "4": "a", "3": "e", "1": "i", "!": "i", "0": "o", "$": "s", "5": "s", "7": "t"}
     )
     cleaned = text.lower().translate(leet_map)
     cleaned = re.sub(r"[*_\-.+#~^|/\\]+", "", cleaned)
@@ -188,10 +165,7 @@ def contains_abuse(text: str) -> bool:
         return False
     if ABUSE_REGEX.search(text.lower()):
         return True
-    normalized = normalize_for_abuse_check(text)
-    if ABUSE_REGEX.search(normalized):
-        return True
-    return False
+    return bool(ABUSE_REGEX.search(normalize_for_abuse_check(text)))
 
 
 def format_user_mention(update: Update) -> str:
@@ -250,6 +224,71 @@ def get_two_day_messages(chat_id: int) -> List[Tuple[datetime, str, str]]:
     return list(buf)
 
 
+def generate_gemini_answer(prompt: str, system_instruction: str, temperature: float = 0.45) -> str:
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    configs = [
+        types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            max_output_tokens=300,
+            temperature=temperature,
+            tools=[{"google_search": {}}],
+        ),
+        types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            max_output_tokens=300,
+            temperature=temperature,
+        ),
+    ]
+    last_exc = None
+    for cfg in configs:
+        try:
+            response = client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config=cfg,
+            )
+            text = (response.text or "").strip()
+            if text:
+                return text
+        except Exception as exc:
+            last_exc = exc
+            continue
+    raise last_exc if last_exc else RuntimeError("Empty Gemini response")
+
+
+async def animate_typing_placeholder(
+    context: ContextTypes.DEFAULT_TYPE,
+    chat_id: int,
+    reply_to_id: int,
+    mention_html: str | None,
+    stop_event: asyncio.Event,
+) -> object:
+    dots = [".", "..", "...", "...."]
+    idx = 0
+    prefix = f"{mention_html} " if mention_html else ""
+    placeholder = await context.bot.send_message(
+        chat_id=chat_id,
+        text=f"{prefix}<i>Soch raha hoon {dots[0]}</i>",
+        parse_mode=ParseMode.HTML,
+        reply_to_message_id=reply_to_id,
+    )
+    while not stop_event.is_set():
+        idx = (idx + 1) % len(dots)
+        try:
+            await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
+            await placeholder.edit_text(
+                f"{prefix}<i>Soch raha hoon {dots[idx]}</i>",
+                parse_mode=ParseMode.HTML,
+            )
+        except Exception:
+            pass
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=0.9)
+        except asyncio.TimeoutError:
+            continue
+    return placeholder
+
+
 async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     _ = context
     msg = update.effective_message
@@ -274,7 +313,6 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
 
 async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    _ = context
     msg = update.effective_message
     user = update.effective_user
     chat = update.effective_chat
@@ -288,48 +326,51 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         return
 
     if contains_abuse(text):
-        await msg.reply_text("Bhai thoda tameez se baat kar lein, slang/abuse allowed nahi hai.")
+        await msg.reply_text("Bhai thoda tameez se baat kar lein, slang/abuse allowed nahi hai 🙏")
         return
 
     now_ts = time.time()
     remaining = int(COOLDOWN_SECONDS - (now_ts - user_last_query.get(user.id, 0.0)))
     if remaining > 0:
         mins, secs = divmod(remaining, 60)
-        await msg.reply_text(f"Thoda ruk jao, {mins}m {secs}s baad reply kar paunga.")
+        await msg.reply_text(f"Thoda ruk jao, {mins}m {secs}s baad reply kar paunga ⏳")
         return
 
     user_last_query[user.id] = now_ts
 
     history = dm_memory.setdefault(user.id, deque(maxlen=MAX_DM_TURNS))
-    history_lines = "\n".join(f"{role}: {line}" for role, line in history) or "Koi purani baat nahi."
+    history_lines = "\n".join(f"{role}: {line}" for role, line in history) or "None"
 
-    client = genai.Client(api_key=GEMINI_API_KEY)
+    stop_event = asyncio.Event()
+    anim_task = asyncio.create_task(
+        animate_typing_placeholder(context, chat.id, msg.message_id, None, stop_event)
+    )
+
     current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
     prompt = (
         f"Current Time: {current_ist_str}\n"
-        f"Recent DM conversation:\n{history_lines}\n\n"
+        f"Recent DM turns:\n{history_lines}\n\n"
         f"User ({user.first_name or 'Student'}): {text}\n"
-        "Respond naturally like a human friend/advisor."
+        "Reply like a friendly human senior/advisor with natural emojis."
     )
 
     try:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=DM_SYSTEM_INSTRUCTION,
-                max_output_tokens=200,
-                temperature=0.6,
-            ),
+        answer = await asyncio.to_thread(
+            generate_gemini_answer, prompt, DM_SYSTEM_INSTRUCTION, 0.65
         )
-        answer = (response.text or "Hmm, abhi samajh nahi aaya—ek baar aur bolna?").strip()
     except Exception as exc:
         logger.exception("DM Gemini error: %s", exc)
-        answer = "Abhi net/API mein thodi dikkat aa rahi hai, thodi der baad try kar."
+        answer = "Abhi net/API mein thodi dikkat aa rahi hai, thodi der baad try kar 😅"
+    finally:
+        stop_event.set()
+        placeholder = await anim_task
 
     history.append(("User", text[:600]))
     history.append(("Bot", answer[:600]))
-    await msg.reply_text(answer)
+    try:
+        await placeholder.edit_text(answer)
+    except Exception:
+        await msg.reply_text(answer)
 
 
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -343,7 +384,7 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not is_dm_allowed(update):
             return
         await msg.reply_text(
-            "Hey! Kaise ho? MSBU updates, exams ya aise hi normal baat karni ho to yahin seedha message bhej do."
+            "Hey! Kaise ho? 😊 MSBU updates, TC/Migration/Marksheet docs ya normal baat karni ho to yahin likh do."
         )
         return
 
@@ -352,8 +393,8 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     mention = format_user_mention(update)
     await msg.reply_text(
-        f"{mention} Namaste! Main MSBU Bharatpur student group ka AI assistant hoon.\n"
-        "University, exam ya forms se juda sawal poochhne ke liye <code>/ai &lt;sawal&gt;</code> likhein.",
+        f"{mention} Namaste! 👋 Main MSBU Bharatpur & Dholpur Technical Team ka AI assistant hoon.\n"
+        "Sawal ke liye <code>/ai &lt;sawal&gt;</code> likhein.",
         parse_mode=ParseMode.HTML,
         reply_to_message_id=msg.message_id,
     )
@@ -376,7 +417,7 @@ async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     if contains_abuse(question):
         await msg.reply_text(
-            f"{mention} Kripya group mein abusive ya masked slang words ka use na karein.",
+            f"{mention} Kripya abusive ya masked slang words ka use na karein 🙏",
             parse_mode=ParseMode.HTML,
             reply_to_message_id=msg.message_id,
         )
@@ -387,7 +428,7 @@ async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if remaining > 0:
         mins, secs = divmod(remaining, 60)
         await msg.reply_text(
-            f"{mention} Kripya {mins}m {secs}s baad dobara /ai poochhein.",
+            f"{mention} Kripya {mins}m {secs}s baad dobara /ai poochhein ⏳",
             parse_mode=ParseMode.HTML,
             reply_to_message_id=msg.message_id,
         )
@@ -404,45 +445,43 @@ async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user_last_query[user.id] = now_ts
 
     recent = get_two_day_messages(chat.id)
-    if recent:
-        context_lines = "\n".join(
-            f"- [{ts.strftime('%d %b %I:%M %p IST')}] {sender}: {text}"
-            for ts, sender, text in recent[-100:]
-        )
-    else:
-        context_lines = "Abhi RAM mein pichhle 2 din ki koi group chat jama nahi hai."
+    chat_snippet = (
+        "\n".join(f"- [{ts.strftime('%d %b %I:%M %p IST')}] {s}: {t}" for ts, s, t in recent[-50:])
+        if recent
+        else "None"
+    )
 
-    client = genai.Client(api_key=GEMINI_API_KEY)
+    stop_event = asyncio.Event()
+    anim_task = asyncio.create_task(
+        animate_typing_placeholder(context, chat.id, msg.message_id, mention, stop_event)
+    )
+
     current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
     prompt = (
         f"Current Time: {current_ist_str}\n"
-        f"Pichhle 2 din ki group chat (RAM, IST):\n{context_lines}\n\n"
-        f"Student ka sawal: {question}\n"
-        "Agar group chat mein iska jawab ya update mila hai to uske hisaab se summarize karke batayein; "
-        "warna MSBU university/exam query ke liye general helpful jawab dein."
+        f"Student Question: {question}\n"
+        f"Optional Group RAM Notes (use only if directly relevant; ignore if unrelated):\n{chat_snippet}\n\n"
+        "Give a direct, accurate answer using official/search info + college doc rules + relevant group summary if present. "
+        "Include natural emojis and avoid repeating fixed disclaimers."
     )
 
     try:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_INSTRUCTION,
-                max_output_tokens=220,
-                temperature=0.3,
-            ),
+        answer = await asyncio.to_thread(
+            generate_gemini_answer, prompt, SYSTEM_INSTRUCTION, 0.45
         )
-        answer = (response.text or "Jawab taiyaar nahi ho saka.").strip()
     except Exception as exc:
         logger.exception("Gemini error: %s", exc)
-        answer = "Abhi AI se jawab laane mein dikkat aa rahi hai, thodi der baad koshish karein."
+        answer = "Abhi AI se jawab laane mein dikkat aa rahi hai, thodi der baad koshish karein 😅"
+    finally:
+        stop_event.set()
+        placeholder = await anim_task
 
     safe_answer = answer.replace("<", "&lt;").replace(">", "&gt;")
-    await msg.reply_text(
-        f"{mention}\n{safe_answer}",
-        parse_mode=ParseMode.HTML,
-        reply_to_message_id=msg.message_id,
-    )
+    final_html = f"{mention}\n{safe_answer}"
+    try:
+        await placeholder.edit_text(final_html, parse_mode=ParseMode.HTML)
+    except Exception:
+        await msg.reply_text(final_html, parse_mode=ParseMode.HTML, reply_to_message_id=msg.message_id)
 
 
 def main() -> None:
