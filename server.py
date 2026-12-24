@@ -268,7 +268,7 @@ async def animate_typing_placeholder(
     prefix = f"{mention_html} " if mention_html else ""
     placeholder = await context.bot.send_message(
         chat_id=chat_id,
-        text=f"{prefix}<i>Soch raha hoon {dots[0]}</i>",
+        text=f"{prefix}<i>Wait Batata Hunn {dots[0]}</i>",
         parse_mode=ParseMode.HTML,
         reply_to_message_id=reply_to_id,
     )
@@ -277,7 +277,7 @@ async def animate_typing_placeholder(
         try:
             await context.bot.send_chat_action(chat_id=chat_id, action=ChatAction.TYPING)
             await placeholder.edit_text(
-                f"{prefix}<i>Soch raha hoon {dots[idx]}</i>",
+                f"{prefix}<i>Wait Batata Hunn {dots[idx]}</i>",
                 parse_mode=ParseMode.HTML,
             )
         except Exception:
@@ -333,7 +333,7 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     remaining = int(COOLDOWN_SECONDS - (now_ts - user_last_query.get(user.id, 0.0)))
     if remaining > 0:
         mins, secs = divmod(remaining, 60)
-        await msg.reply_text(f"Thoda ruk jao, {mins}m {secs}s baad reply kar paunga ⏳")
+        await msg.reply_text(f"Abhi Wait Karo, {mins}m {secs}s Baad ⏳ Reply De paunga 🙂 ")
         return
 
     user_last_query[user.id] = now_ts
@@ -384,7 +384,7 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not is_dm_allowed(update):
             return
         await msg.reply_text(
-            "Hey! Kaise ho? 😊 MSBU updates, TC/Migration/Marksheet docs ya normal baat karni ho to yahin likh do."
+            "Hey! Kaise ho?😊 MSBU News 🎓 & Updates 🗞️And Enquiry Ya Personal Doubt Ke Liye Mujse Baat Kar Sakte Ho 🙂"
         )
         return
 
