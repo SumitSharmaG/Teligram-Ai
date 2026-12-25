@@ -49,42 +49,67 @@ COOLDOWN_SECONDS = 30  # <-- SIRF YAHAN CHANGE KAREIN (seconds mein: 30=30s, 60=
 MAX_CONTEXT_MESSAGES = 200
 MAX_DM_TURNS = 12
 
-DOC_RULES_CONTEXT = (
-    "Document Rules (503 - Govt. P.G. College Dholpur / MSBU):\n"
-    "- Degree: Fee 100/200, Same Day processing, Only Original Candidate, Counter in front of Vivekanand Auditorium (10:00 AM - 04:00 PM), Docs: Final year original marksheet + ID proof (Aadhaar/PAN/DL), Note: Available till 2025.\n"
-    "- T.C. & C.C.: Fee Rs 50, 2 working days, Only Regular Student, Docs: Photocopy of all-year original marksheets + College ID; Process: Window form -> fill & attach docs -> Library verification -> Principal verification -> Submit at same window -> collect in 2 days (only original candidate).\n"
-    "- Marksheet: Free, Same days (eligible 2 months after result), Counter in front of Vivekanand Auditorium / Teinset (10:00 AM - 04:00 PM), Docs: Admit card copy/result copy; self-presence mandatory (authorized person needs application + ID), check name/roll/subjects/marks before taking.\n"
-    "- Migration: Free, 3-7 working days, Only final-year passed students; IMPORTANT: Obtain directly from University, NO migration process at college."
+MSBU_LINKS_DIRECTORY = (
+    "📌 <b>MSBU Latest News &amp; Official Sites</b>\n"
+    "• Latest Updates: https://msbrijuniversity.ac.in/latest-updates/\n"
+    "• Official Website: https://msbrijuniversity.ac.in/\n"
+    "• Exam Form &amp; Notices 2027: https://msbuexam.org/\n\n"
+    "📌 <b>Exam Form 2027</b>\n"
+    "• Portal: https://msbuexam.org/vcnt.php\n"
+    "• Student Profile Login 2026: https://msbuexam.org/alreadyformno.php\n"
+    "• NC Student Profile Login 2027: https://msbuexam.org/NcRegi/alreadyformno.php\n"
+    "• New NC Registration 2027: https://msbuexam.org/NcRegi/NEwRegREgi.php\n"
+    "• Registration Correction (Old): https://msbuexam.org/OLDSemRegi/alreadyformno.php\n"
+    "• Existing Sem Registration 2027: https://msbuexam.org/OLDSemRegi/getRoll.php\n"
+    "• Find Registration ID: https://msbuexam.org/StSticTCntAlL/FindForm.php\n\n"
+    "📌 <b>Old Portal (2025-26)</b>\n"
+    "• Old Website: https://msbu.in/\n"
+    "• Exam Form Login 2025: https://erp.msbu.in/\n"
+    "• Profile Login 2025: https://erp.msbu.in/Account/Login\n\n"
+    "📌 <b>Revaluation Panel 2026</b>\n"
+    "• Home: https://msbuexam.org/mSbuREvaL/HsPage.php\n"
+    "• Apply Form: https://msbuexam.org/mSbuREvaL/adselcolclass.php\n"
+    "• Re-Print Form: https://msbuexam.org/mSbuREvaL/getRollRePrint.php\n"
+    "• Forgot Form No.: https://msbuexam.org/mSbuREvaL/gettokensRePrint.php\n\n"
+    "📌 <b>Results (2026 &amp; Archive)</b>\n"
+    "• Result Panel 2026: https://msbuexam.org/mSbuReSult/adselcolclass.php\n"
+    "• Direct POST Result: https://msbuexam.org/mSbuReSult/getForMResUlt.php\n"
+    "• Old Results 2024-25: https://msduexam.co.in/MsbuResult.aspx\n"
+    "• NEP/Semester Archive 2024-25: https://msduexam.co.in/MsbuSemesterResult.aspx\n"
+    "• Annual/Other Archive 2024-25: https://msduexam.co.in/MsbuYearlyResult.aspx\n\n"
+    "📌 <b>Community &amp; College Desk</b>\n"
+    "• MY College App (503 Govt. P.G. College Dholpur): https://play.google.com/store/apps/details?id=com.mycollege.rudra\n"
+    "• Telegram Broadcast: https://t.me/msbueductionnewsrajasthan\n"
+    "• WhatsApp Channel: https://whatsapp.com/channel/0029Van2zcY6rsQnixncoG2m\n"
+    "• Telegram Discussion: https://t.me/mharajasurjaml\n"
+    "• Study Desk: https://MsbuExam.TheSumitSharma.in/"
+)
+
+DOC_RULES_ON_DEMAND = (
+    "College Offline/Admin Rules (ONLY answer when user asks about Degree, TC, CC, Marksheet, or Migration):\n"
+    "- Degree: Fee 100/200, Same Day, Original Candidate only, Vivekanand Auditorium counter (10 AM - 4 PM), Docs: Final year original marksheet + ID proof, Note: Available till 2025.\n"
+    "- TC & CC: Fee Rs 50, 2 working days, Regular students only, Docs: Photocopy of all-year original marksheets + College ID; Window -> fill/attach -> Library verify -> Principal verify -> submit -> collect in 2 days.\n"
+    "- Marksheet: Free, Same days (2 months after result), Vivekanand Auditorium / Teinset (10 AM - 4 PM), Docs: Admit card/result copy; self-presence mandatory (authorized needs application + ID).\n"
+    "- Migration: Free, 3-7 working days, final-year passed only; University se hi milta hai, college mein nahi."
 )
 
 SYSTEM_INSTRUCTION = (
-    "Purpose: Official student AI assistant for Maharaja Surajmal Brij University (MSBU), Bharatpur "
-    "(student-run Telegram group sharing university notifications, exam dates, form updates, and solving student problems).\n"
-    "Role: Senior advisor for MSBU and 503-Govt. P.G. College Dholpur students with two main duties:\n"
-    "1. College Offline/Admin Works: TC & CC (form, verification, fees, process), Degree, Marksheet.\n"
-    "2. University & Exam Updates (Online): MSBU exam schemes, time tables, result/revaluation updates; share MSBU Education News Rajasthan channel details.\n"
-    "Developer & Owner: Ismit Sharma.\n"
-    "Technical Team: Dholpur Technical Team 328001 (Members: @Prince_rj11, @Sumitt_Sharmaa).\n"
-    "Website: MsbuExam.TheSumitSharma.in\n"
-    "Broadcast Channel: https://t.me/msbueductionnewsrajasthan (Owner: @Prince_rj11).\n"
-    "Public Discussion Channel: https://t.me/mharajasurjaml\n"
-    "Primary College Context: 503 - Govt. P.G. College Dholpur.\n"
-    "Timezone: Always use IST (UTC+5:30).\n"
-    "Answer Algorithm: Do NOT depend solely on group RAM chat and NEVER repeat boilerplate like 'no new messages in last 2 days'. "
-    "Use recent group chat only if directly relevant; otherwise answer directly using up-to-date AI/search knowledge and document rules. "
-    "Keep answers focused on university, college, subjects, notifications, and exam queries (occasionally funny or broader concepts).\n"
-    "Style: Natural Hinglish/Hindi, concise (3-5 short lines), fresh wording every time, relevant emojis.\n"
-    f"{DOC_RULES_CONTEXT}"
+    "Purpose: MSBU Bharatpur student assistant for news, exam forms, results, revaluation, doubts, official links, and college admin queries.\n"
+    "Owner/Dev: Ismit Sharma | Team: Dholpur Technical Team 328001 (@Prince_rj11, @Sumitt_Sharmaa) | Site: MsbuExam.TheSumitSharma.in\n"
+    "Channels: https://t.me/msbueductionnewsrajasthan (owner @Prince_rj11) | https://t.me/mharajasurjaml | College: 503-Govt. P.G. College Dholpur.\n"
+    "STRICT ANTI-LOOP RULE: NEVER bring up TC, CC, Degree, Marksheet, Migration, or offline college counters unless the user explicitly asks about them. Never repeat boilerplate like 'no new messages in last 2 days'.\n"
+    "LENGTH RULE: Default to SHORT (2-4 crisp lines). If user asks for detail/full/long/step-by-step/links, give a thorough structured answer.\n"
+    "STYLE: Natural Hinglish/Hindi, IST (UTC+5:30), relevant emojis, fresh wording.\n"
+    f"{DOC_RULES_ON_DEMAND}"
 )
 
 DM_SYSTEM_INSTRUCTION = (
-    "Role: Friendly human-like senior/advisor in 1-on-1 Telegram DM for MSBU Bharatpur & 503-Govt. P.G. College Dholpur students.\n"
-    "Duties: (1) College offline/admin works like TC & CC, Degree, Marksheet; "
-    "(2) University/exam/result/revaluation updates via MSBU Education News Rajasthan.\n"
-    "Team: Ismit Sharma (Developer/Owner), Dholpur Technical Team 328001 (@Prince_rj11, @Sumitt_Sharmaa), MsbuExam.TheSumitSharma.in.\n"
-    "Channels: https://t.me/msbueductionnewsrajasthan | https://t.me/mharajasurjaml | College: 503-Govt. P.G. College Dholpur.\n"
-    "Style: Warm casual Hinglish/Hindi like a real person/advisor, natural emojis, no AI/system-prompt disclaimers unless directly asked, IST (UTC+5:30).\n"
-    f"{DOC_RULES_CONTEXT}"
+    "Role: Friendly human-like senior/advisor in 1-on-1 DM for MSBU & 503-Govt. P.G. College Dholpur students.\n"
+    "Team: Ismit Sharma, Dholpur Technical Team 328001 (@Prince_rj11, @Sumitt_Sharmaa), MsbuExam.TheSumitSharma.in.\n"
+    "STRICT ANTI-LOOP RULE: Do NOT mention TC/CC/Migration/offline office rules unless asked.\n"
+    "LENGTH RULE: Short casual reply by default; detailed if user asks for full/detail/long.\n"
+    "STYLE: Warm Hinglish/Hindi, natural emojis, no AI disclaimers, IST (UTC+5:30).\n"
+    f"{DOC_RULES_ON_DEMAND}"
 )
 
 ABUSE_PATTERNS = [
@@ -95,6 +120,13 @@ ABUSE_PATTERNS = [
     r"\bdick\b", r"\bcock\b", r"\bpussy\b",
 ]
 ABUSE_REGEX = re.compile("|".join(ABUSE_PATTERNS), re.IGNORECASE)
+
+LONG_MODE_KEYWORDS = (
+    "detail", "details", "detailed", "full", "long", "poora", "pura",
+    "step by step", "process", "guide", "all links", "links", "list",
+)
+
+AI_TRIGGER_REGEX = re.compile(r"^ai\b[:,\-\s]+(.+)$", re.IGNORECASE | re.DOTALL)
 
 # RAM-only storage (no disk file or external DB)
 chat_memory: Dict[int, Deque[Tuple[datetime, str, str]]] = {}
@@ -151,6 +183,39 @@ def is_chat_allowed(update: Update) -> bool:
     if chat.username and chat.username.lower() in ALLOWED_CHAT_USERNAMES:
         return True
     return False
+
+
+def wants_long_response(text: str) -> bool:
+    low = text.lower()
+    return any(k in low for k in LONG_MODE_KEYWORDS)
+
+
+def wants_links_directory(text: str) -> bool:
+    low = text.lower()
+    return any(
+        k in low
+        for k in (
+            "all links", "sab link", "sari link", "website link", "portal link",
+            "revaluation link", "result link", "exam form link", "links do", "link bhejo",
+        )
+    )
+
+
+def split_telegram_html(text: str, limit: int = 3800) -> List[str]:
+    if len(text) <= limit:
+        return [text]
+    chunks: List[str] = []
+    current = ""
+    for line in text.splitlines(keepends=True):
+        if len(current) + len(line) > limit:
+            if current:
+                chunks.append(current.rstrip())
+            current = line
+        else:
+            current += line
+    if current:
+        chunks.append(current.rstrip())
+    return chunks
 
 
 def now_ist() -> datetime:
@@ -231,18 +296,23 @@ def get_two_day_messages(chat_id: int) -> List[Tuple[datetime, str, str]]:
     return list(buf)
 
 
-def generate_gemini_answer(prompt: str, system_instruction: str, temperature: float = 0.45) -> str:
+def generate_gemini_answer(
+    prompt: str,
+    system_instruction: str,
+    temperature: float = 0.45,
+    max_tokens: int = 300,
+) -> str:
     client = genai.Client(api_key=GEMINI_API_KEY)
     configs = [
         types.GenerateContentConfig(
             system_instruction=system_instruction,
-            max_output_tokens=300,
+            max_output_tokens=max_tokens,
             temperature=temperature,
             tools=[{"google_search": {}}],
         ),
         types.GenerateContentConfig(
             system_instruction=system_instruction,
-            max_output_tokens=300,
+            max_output_tokens=max_tokens,
             temperature=temperature,
         ),
     ]
@@ -296,8 +366,135 @@ async def animate_typing_placeholder(
     return placeholder
 
 
-async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def links_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     _ = context
+    msg = update.effective_message
+    chat = update.effective_chat
+    if not msg or not chat:
+        return
+    if chat.type == "private":
+        if not is_dm_allowed(update):
+            return
+    elif not is_chat_allowed(update):
+        return
+
+    mention = format_user_mention(update) if chat.type != "private" else ""
+    parts = split_telegram_html(MSBU_LINKS_DIRECTORY)
+    for i, part in enumerate(parts):
+        text = f"{mention}\n{part}" if (mention and i == 0) else part
+        await msg.reply_text(
+            text,
+            parse_mode=ParseMode.HTML,
+            reply_to_message_id=msg.message_id if i == 0 else None,
+            disable_web_page_preview=True,
+        )
+
+
+async def handle_ai_question(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    question: str,
+) -> None:
+    msg = update.effective_message
+    user = update.effective_user
+    chat = update.effective_chat
+    if not msg or not user or not chat:
+        return
+    if chat.type == "private":
+        if not is_dm_allowed(update):
+            return
+    elif not is_chat_allowed(update):
+        return
+
+    mention = format_user_mention(update)
+    question = question.strip()
+
+    if contains_abuse(question):
+        await msg.reply_text(
+            f"{mention} Kripya abusive ya masked slang words ka use na karein 🙏",
+            parse_mode=ParseMode.HTML,
+            reply_to_message_id=msg.message_id,
+        )
+        return
+
+    now_ts = time.time()
+    remaining = int(COOLDOWN_SECONDS - (now_ts - user_last_query.get(user.id, 0.0)))
+    if remaining > 0:
+        mins, secs = divmod(remaining, 60)
+        await msg.reply_text(
+            f"{mention} Kripya {mins}m {secs}s baad dobara poochhein ⏳",
+            parse_mode=ParseMode.HTML,
+            reply_to_message_id=msg.message_id,
+        )
+        return
+
+    if not question:
+        await msg.reply_text(
+            f"{mention} Use karein: <code>/ai apna sawal</code> ya <code>ai apna sawal</code> (ya <code>/links</code>)",
+            parse_mode=ParseMode.HTML,
+            reply_to_message_id=msg.message_id,
+        )
+        return
+
+    if wants_links_directory(question):
+        user_last_query[user.id] = now_ts
+        await links_cmd(update, context)
+        return
+
+    user_last_query[user.id] = now_ts
+    long_mode = wants_long_response(question)
+    max_tokens = 800 if long_mode else 260
+
+    recent = get_two_day_messages(chat.id)
+    chat_snippet = (
+        "\n".join(f"- [{ts.strftime('%d %b %I:%M %p IST')}] {s}: {t}" for ts, s, t in recent[-50:])
+        if recent
+        else "None"
+    )
+
+    stop_event = asyncio.Event()
+    anim_task = asyncio.create_task(
+        animate_typing_placeholder(context, chat.id, msg.message_id, mention, stop_event)
+    )
+
+    current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
+    prompt = (
+        f"Current Time: {current_ist_str}\n"
+        f"Response Mode: {'DETAILED' if long_mode else 'SHORT'}\n"
+        f"Student Question: {question}\n"
+        f"Optional Group RAM Notes (use only if directly relevant):\n{chat_snippet}\n\n"
+        "Answer accurately with search/official info + relevant links if helpful. "
+        "Do NOT mention TC/CC/Degree/Marksheet/Migration unless directly asked."
+    )
+
+    try:
+        answer = await asyncio.to_thread(
+            generate_gemini_answer, prompt, SYSTEM_INSTRUCTION, 0.45, max_tokens
+        )
+    except Exception as exc:
+        logger.exception("Gemini error: %s", exc)
+        answer = "Abhi AI se jawab laane mein dikkat aa rahi hai, thodi der baad koshish karein 😅"
+    finally:
+        stop_event.set()
+        placeholder = await anim_task
+
+    safe_answer = answer.replace("<", "&lt;").replace(">", "&gt;")
+    parts = split_telegram_html(f"{mention}\n{safe_answer}")
+    try:
+        await placeholder.edit_text(parts[0], parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        for extra in parts[1:]:
+            await msg.reply_text(extra, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+    except Exception:
+        for i, part in enumerate(parts):
+            await msg.reply_text(
+                part,
+                parse_mode=ParseMode.HTML,
+                reply_to_message_id=msg.message_id if i == 0 else None,
+                disable_web_page_preview=True,
+            )
+
+
+async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     msg = update.effective_message
     chat = update.effective_chat
     if not msg or not chat or chat.type not in ("group", "supergroup"):
@@ -308,6 +505,13 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     content = (msg.text or msg.caption or "").strip()
     if not content or content.startswith("/"):
         return
+
+    # Trigger AI only if the message begins with "ai <question>" / "AI <question>"
+    match = AI_TRIGGER_REGEX.match(content)
+    if match:
+        await handle_ai_question(update, context, match.group(1))
+        return
+
     if contains_abuse(content):
         logger.info("Skipped message by abuse filter in chat %s", chat.id)
         return
@@ -336,6 +540,10 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         await msg.reply_text("Bhai thoda tameez se baat kar lein, slang/abuse allowed nahi hai 🙏")
         return
 
+    if wants_links_directory(text):
+        await links_cmd(update, context)
+        return
+
     now_ts = time.time()
     remaining = int(COOLDOWN_SECONDS - (now_ts - user_last_query.get(user.id, 0.0)))
     if remaining > 0:
@@ -344,6 +552,8 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         return
 
     user_last_query[user.id] = now_ts
+    long_mode = wants_long_response(text)
+    max_tokens = 750 if long_mode else 240
 
     history = dm_memory.setdefault(user.id, deque(maxlen=MAX_DM_TURNS))
     history_lines = "\n".join(f"{role}: {line}" for role, line in history) or "None"
@@ -356,6 +566,7 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
     prompt = (
         f"Current Time: {current_ist_str}\n"
+        f"Response Mode: {'DETAILED' if long_mode else 'SHORT'}\n"
         f"Recent DM turns:\n{history_lines}\n\n"
         f"User ({user.first_name or 'Student'}): {text}\n"
         "Reply like a friendly human senior/advisor with natural emojis."
@@ -363,7 +574,7 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
 
     try:
         answer = await asyncio.to_thread(
-            generate_gemini_answer, prompt, DM_SYSTEM_INSTRUCTION, 0.65
+            generate_gemini_answer, prompt, DM_SYSTEM_INSTRUCTION, 0.6, max_tokens
         )
     except Exception as exc:
         logger.exception("DM Gemini error: %s", exc)
@@ -375,9 +586,9 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     history.append(("User", text[:600]))
     history.append(("Bot", answer[:600]))
     try:
-        await placeholder.edit_text(answer)
+        await placeholder.edit_text(answer, disable_web_page_preview=True)
     except Exception:
-        await msg.reply_text(answer)
+        await msg.reply_text(answer, disable_web_page_preview=True)
 
 
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -391,7 +602,7 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not is_dm_allowed(update):
             return
         await msg.reply_text(
-            "Hey! Kaise ho?😊 MSBU News 🎓 & Updates 🗞️And Enquiry Ya Personal Doubt Ke Liye Mujse Baat Kar Sakte Ho 🙂"
+            "Hey! Kaise ho? 😊 MSBU news, exam forms, results, revaluation ya links ke liye yahin poochh lo—ya /links bhejo."
         )
         return
 
@@ -400,95 +611,16 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     mention = format_user_mention(update)
     await msg.reply_text(
-        f"{mention} Namaste! 👋 Main MSBU Bharatpur & Dholpur Technical Team ka AI assistant Advisor hoon.\n"
-        "Sawal ke liye <code>/ai &lt;sawal&gt;</code> likhein.",
+        f"{mention} Namaste! 👋 MSBU &amp; 503 Govt. P.G. College Dholpur assistant ready hai.\n"
+        "Sawal ke liye <code>/ai &lt;sawal&gt;</code> ya <code>ai &lt;sawal&gt;</code>, sab links ke liye <code>/links</code>.",
         parse_mode=ParseMode.HTML,
         reply_to_message_id=msg.message_id,
     )
 
 
 async def ai_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    msg = update.effective_message
-    user = update.effective_user
-    chat = update.effective_chat
-    if not msg or not user or not chat:
-        return
-    if chat.type == "private":
-        if not is_dm_allowed(update):
-            return
-    elif not is_chat_allowed(update):
-        return
-
-    mention = format_user_mention(update)
     question = " ".join(context.args).strip()
-
-    if contains_abuse(question):
-        await msg.reply_text(
-            f"{mention} Kripya abusive ya masked slang words ka use na karein 🙏",
-            parse_mode=ParseMode.HTML,
-            reply_to_message_id=msg.message_id,
-        )
-        return
-
-    now_ts = time.time()
-    remaining = int(COOLDOWN_SECONDS - (now_ts - user_last_query.get(user.id, 0.0)))
-    if remaining > 0:
-        mins, secs = divmod(remaining, 60)
-        await msg.reply_text(
-            f"{mention} Kripya {mins}m {secs}s baad dobara /ai poochhein ⏳",
-            parse_mode=ParseMode.HTML,
-            reply_to_message_id=msg.message_id,
-        )
-        return
-
-    if not question:
-        await msg.reply_text(
-            f"{mention} Use karein: <code>/ai apna sawal</code>",
-            parse_mode=ParseMode.HTML,
-            reply_to_message_id=msg.message_id,
-        )
-        return
-
-    user_last_query[user.id] = now_ts
-
-    recent = get_two_day_messages(chat.id)
-    chat_snippet = (
-        "\n".join(f"- [{ts.strftime('%d %b %I:%M %p IST')}] {s}: {t}" for ts, s, t in recent[-50:])
-        if recent
-        else "None"
-    )
-
-    stop_event = asyncio.Event()
-    anim_task = asyncio.create_task(
-        animate_typing_placeholder(context, chat.id, msg.message_id, mention, stop_event)
-    )
-
-    current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
-    prompt = (
-        f"Current Time: {current_ist_str}\n"
-        f"Student Question: {question}\n"
-        f"Optional Group RAM Notes (use only if directly relevant; ignore if unrelated):\n{chat_snippet}\n\n"
-        "Give a direct, accurate answer using official/search info + college doc rules + relevant group summary if present. "
-        "Include natural emojis and avoid repeating fixed disclaimers."
-    )
-
-    try:
-        answer = await asyncio.to_thread(
-            generate_gemini_answer, prompt, SYSTEM_INSTRUCTION, 0.45
-        )
-    except Exception as exc:
-        logger.exception("Gemini error: %s", exc)
-        answer = "Abhi AI se jawab laane mein dikkat aa rahi hai, thodi der baad koshish karein 😅"
-    finally:
-        stop_event.set()
-        placeholder = await anim_task
-
-    safe_answer = answer.replace("<", "&lt;").replace(">", "&gt;")
-    final_html = f"{mention}\n{safe_answer}"
-    try:
-        await placeholder.edit_text(final_html, parse_mode=ParseMode.HTML)
-    except Exception:
-        await msg.reply_text(final_html, parse_mode=ParseMode.HTML, reply_to_message_id=msg.message_id)
+    await handle_ai_question(update, context, question)
 
 
 def main() -> None:
@@ -506,6 +638,7 @@ def main() -> None:
 
     app = ApplicationBuilder().token(TELEGRAM_BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start_cmd))
+    app.add_handler(CommandHandler("links", links_cmd))
     app.add_handler(CommandHandler("AI", ai_cmd))
     app.add_handler(CommandHandler("ai", ai_cmd))
     app.add_handler(
