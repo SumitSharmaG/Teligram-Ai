@@ -1,4 +1,5 @@
 import asyncio
+import json
 import logging
 import os
 import re
@@ -34,7 +35,6 @@ TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "10000"))
 
-# Comma-separated allowlists (supports numeric IDs and/or @username fallback)
 ALLOWED_DM_ENTRIES_RAW = os.environ.get("ALLOWED_DM_ENTRIES", "")
 ALLOWED_CHAT_ENTRIES_RAW = os.environ.get("ALLOWED_CHAT_ENTRIES", "")
 STRICT_ALLOWLIST = os.environ.get("STRICT_ALLOWLIST", "true").strip().lower() in (
@@ -49,80 +49,111 @@ COOLDOWN_SECONDS = 30  # <-- SIRF YAHAN CHANGE KAREIN (seconds mein: 30=30s, 60=
 MAX_CONTEXT_MESSAGES = 200
 MAX_DM_TURNS = 12
 
-LINK_SECTIONS: Dict[str, str] = {
-    "news": (
-        "📌 <b>MSBU Latest News &amp; Official Sites</b>\n"
-        "• Latest Updates: https://msbrijuniversity.ac.in/latest-updates/\n"
-        "• Official Website: https://msbrijuniversity.ac.in/\n"
+# Exact group-wise systematic MSBU links (NO extra or invented URLs)
+LINK_GROUPS: Dict[str, str] = {
+    "latest_news": (
+        "📌 <b>MSBU Latest News &amp; Notices</b>\n\n"
+        "• Latest Updates: https://msbrijuniversity.ac.in/latest-updates/\n\n"
         "• Exam Form &amp; Notices 2027: https://msbuexam.org/"
     ),
-    "exam_form": (
-        "📌 <b>Exam Form 2027</b>\n"
-        "• Portal: https://msbuexam.org/vcnt.php\n"
-        "• Student Profile Login 2026: https://msbuexam.org/alreadyformno.php\n"
-        "• NC Student Profile Login 2027: https://msbuexam.org/NcRegi/alreadyformno.php\n"
-        "• New NC Registration 2027: https://msbuexam.org/NcRegi/NEwRegREgi.php\n"
-        "• Registration Correction (Old): https://msbuexam.org/OLDSemRegi/alreadyformno.php\n"
-        "• Existing Sem Registration 2027: https://msbuexam.org/OLDSemRegi/getRoll.php\n"
-        "• Find Registration ID: https://msbuexam.org/StSticTCntAlL/FindForm.php"
+    "exam_form_2027": (
+        "📌 <b>Exam Form 2027</b>\n\n"
+        "• Main Portal: https://msbuexam.org/vcnt.php\n\n"
+        "• Student Profile Login 2026: https://msbuexam.org/alreadyformno.php\n\n"
+        "• NC Student Profile Login 2027: https://msbuexam.org/NcRegi/alreadyformno.php\n\n"
+        "• New NC Registration 2027: https://msbuexam.org/NcRegi/NEwRegREgi.php\n\n"
+        "• Registration Correction (Old): https://msbuexam.org/OLDSemRegi/alreadyformno.php\n\n"
+        "• Existing Sem Registration 2027: https://msbuexam.org/OLDSemRegi/getRoll.php"
     ),
-    "old_portal": (
-        "📌 <b>Old Portal (2025-26)</b>\n"
-        "• Old Website: https://msbu.in/\n"
-        "• Exam Form Login 2025: https://erp.msbu.in/\n"
+    "old_portal_2025_26": (
+        "📌 <b>Old Portal (2025-26)</b>\n\n"
+        "• Old Website: https://msbu.in/\n\n"
+        "• Exam Form Login 2025: https://erp.msbu.in/\n\n"
         "• Profile Login 2025: https://erp.msbu.in/Account/Login"
     ),
-    "reval": (
-        "📌 <b>Revaluation Panel 2026</b>\n"
-        "• Home: https://msbuexam.org/mSbuREvaL/HsPage.php\n"
-        "• Apply Form: https://msbuexam.org/mSbuREvaL/adselcolclass.php\n"
-        "• Re-Print Form: https://msbuexam.org/mSbuREvaL/getRollRePrint.php\n"
+    "revaluation_2026": (
+        "📌 <b>Revaluation Panel 2026</b>\n\n"
+        "• Home: https://msbuexam.org/mSbuREvaL/HsPage.php\n\n"
+        "• Apply Form: https://msbuexam.org/mSbuREvaL/adselcolclass.php\n\n"
+        "• Re-Print Form: https://msbuexam.org/mSbuREvaL/getRollRePrint.php\n\n"
         "• Forgot Form No.: https://msbuexam.org/mSbuREvaL/gettokensRePrint.php"
     ),
-    "results": (
-        "📌 <b>Results (2026 &amp; Archive)</b>\n"
-        "• Result Panel 2026: https://msbuexam.org/mSbuReSult/adselcolclass.php\n"
-        "• Direct POST Result: https://msbuexam.org/mSbuReSult/getForMResUlt.php\n"
-        "• Old Results 2024-25: https://msduexam.co.in/MsbuResult.aspx\n"
-        "• NEP/Semester Archive 2024-25: https://msduexam.co.in/MsbuSemesterResult.aspx\n"
-        "• Annual/Other Archive 2024-25: https://msduexam.co.in/MsbuYearlyResult.aspx"
+    "results_2026": (
+        "📌 <b>Result Panel 2026</b>\n\n"
+        "• Panel: https://msbuexam.org/mSbuReSult/adselcolclass.php\n\n"
+        "• Direct POST Result: https://msbuexam.org/mSbuReSult/getForMResUlt.php"
     ),
-    "community": (
-        "📌 <b>Community &amp; College Desk</b>\n"
-        "• MY College App (503 Govt. P.G. College Dholpur): https://play.google.com/store/apps/details?id=com.mycollege.rudra\n"
-        "• Telegram Broadcast: https://t.me/msbueductionnewsrajasthan\n"
-        "• WhatsApp Channel: https://whatsapp.com/channel/0029Van2zcY6rsQnixncoG2m\n"
-        "• Telegram Discussion: https://t.me/mharajasurjaml"
+    "archive_2024_25": (
+        "📌 <b>Old Results Archive (2024-25)</b>\n\n"
+        "• All Old Results: https://msduexam.co.in/MsbuResult.aspx\n\n"
+        "• Campus/NEP &amp; Semester: https://msduexam.co.in/MsbuSemesterResult.aspx\n\n"
+        "• Annual &amp; Other: https://msduexam.co.in/MsbuYearlyResult.aspx"
+    ),
+    "registration_id": (
+        "📌 <b>Find Registration ID</b>\n\n"
+        "• Portal: https://msbuexam.org/StSticTCntAlL/FindForm.php"
+    ),
+    "official_home": (
+        "📌 <b>MSBU Official Website</b>\n\n"
+        "• Home: https://msbrijuniversity.ac.in/\n\n"
+        "• Latest Updates: https://msbrijuniversity.ac.in/latest-updates/"
+    ),
+    "community_desk": (
+        "📌 <b>App, Channels &amp; Study Desk</b>\n\n"
+        "• MY College App (Dholpur 328001): https://play.google.com/store/apps/details?id=com.mycollege.rudra\n\n"
+        "• Telegram Broadcast: https://t.me/msbueductionnewsrajasthan\n\n"
+        "• WhatsApp Channel: https://whatsapp.com/channel/0029Van2zcY6rsQnixncoG2m\n\n"
+        "• Telegram Discussion: https://t.me/mharajasurjaml\n\n"
+        "• Study Desk: https://MsbuExam.TheSumitSharma.in/"
     ),
 }
 
-MSBU_LINKS_DIRECTORY = "\n\n".join(LINK_SECTIONS.values())
+LINK_CATALOG_SUMMARY = {
+    "latest_news": "MSBU latest news, updates, notices, official exam form website 2027",
+    "exam_form_2027": "Exam form 2027, student profile login 2026, NC student login/registration 2027, correction, sem registration",
+    "old_portal_2025_26": "Old MSBU website 2025-26 (2-sem), ERP exam form login 2025, ERP profile login 2025",
+    "revaluation_2026": "Revaluation panel 2026, apply reval form, re-print reval form, forgot form number",
+    "results_2026": "Result panel 2026, direct POST result class wise",
+    "archive_2024_25": "Old results 2024-25, Campus/NEP semester result archive, annual/other result archive",
+    "registration_id": "Find registration ID / form number",
+    "official_home": "Official MSBU Bharatpur main website home",
+    "community_desk": "MY College App Dholpur, Telegram broadcast channel, WhatsApp channel, Telegram discussion group, Study Desk website",
+}
+
+ALL_LINKS_ORDERED_KEYS = [
+    "latest_news",
+    "exam_form_2027",
+    "old_portal_2025_26",
+    "revaluation_2026",
+    "results_2026",
+    "archive_2024_25",
+    "registration_id",
+    "official_home",
+    "community_desk",
+]
 
 DOC_RULES_ON_DEMAND = (
-    "College Offline/Admin Rules (ONLY answer when user asks about Degree, TC, CC, Marksheet, or Migration):\n"
-    "- Degree: Fee 100/200, Same Day, Original Candidate only, Vivekanand Auditorium counter (10 AM - 4 PM), Docs: Final year original marksheet + ID proof, Note: Available till 2025.\n"
-    "- TC & CC: Fee Rs 50, 2 working days, Regular students only, Docs: Photocopy of all-year original marksheets + College ID; Window -> fill/attach -> Library verify -> Principal verify -> submit -> collect in 2 days.\n"
-    "- Marksheet: Free, Same days (2 months after result), Vivekanand Auditorium / Teinset (10 AM - 4 PM), Docs: Admit card/result copy; self-presence mandatory (authorized needs application + ID).\n"
-    "- Migration: Free, 3-7 working days, final-year passed only; University se hi milta hai, college mein nahi."
+    "College Offline/Admin Rules (ONLY when asked about Degree, TC, CC, Marksheet, or Migration):\n"
+    "- Degree: Fee 100/200, Same Day, Original Candidate only, Vivekanand Auditorium counter (10 AM - 4 PM), Docs: Final year original marksheet + ID proof, Note: Available till 2025[span_6](start_span)[span_6](end_span).\n"
+    "- TC & CC: Fee Rs 50, 2 working days, Regular students only, Docs: Photocopy of all-year original marksheets + College ID[span_7](start_span)[span_7](end_span)[span_8](start_span)[span_8](end_span).\n"
+    "- Marksheet: Free, Same days (2 months after result), Vivekanand Auditorium / Teinset (10 AM - 4 PM), Docs: Admit card/result copy[span_9](start_span)[span_9](end_span)[span_10](start_span)[span_10](end_span).\n"
+    "- Migration: Free, 3-7 working days, final-year passed only; University se hi milta hai, college mein nahi[span_11](start_span)[span_11](end_span)."
 )
 
 SYSTEM_INSTRUCTION = (
-    "Purpose: MSBU Bharatpur student assistant for news, exam forms, results, revaluation, doubts, and college admin queries.\n"
+    "Purpose: MSBU Bharatpur student assistant for news, exam forms, results, revaluation, doubts, and college queries.\n"
     "Owner/Dev: Ismit Sharma | Team: Dholpur Technical Team 328001 (@Prince_rj11, @Sumitt_Sharmaa).\n"
-    "Channels: https://t.me/msbueductionnewsrajasthan (owner @Prince_rj11) | https://whatsapp.com/channel/0029Van2zcY6rsQnixncoG2m | https://t.me/mharajasurjaml | College: 503-Govt. P.G. College Dholpur.\n"
-    "STRICT ANTI-LOOP RULE: NEVER bring up TC, CC, Degree, Marksheet, Migration, or offline college counters unless explicitly asked. Never repeat boilerplate like 'no new messages in last 2 days'.\n"
-    "URL RULE: NEVER invent or shorten URLs. Do NOT append MsbuExam.TheSumitSharma.in as a footer automatically. Matching official URLs are attached by code.\n"
-    "LENGTH RULE: Default to SHORT (2-4 crisp lines). Detailed only when user asks for full/detail/long/step-by-step.\n"
-    "STYLE: Natural Hinglish/Hindi, IST (UTC+5:30), relevant emojis, fresh wording.\n"
+    "STRICT RULE: NEVER invent, guess, or output URLs on your own. Link selection is handled strictly from saved keys.\n"
+    "STRICT ANTI-LOOP RULE: NEVER bring up TC/CC/Degree/Marksheet/Migration unless explicitly asked.\n"
+    "LENGTH RULE: Default SHORT (2-4 crisp lines). Detailed only if requested.\n"
+    "STYLE: Natural Hinglish/Hindi, IST (UTC+5:30), relevant emojis.\n"
     f"{DOC_RULES_ON_DEMAND}"
 )
 
 DM_SYSTEM_INSTRUCTION = (
-    "Role: Friendly human-like senior/advisor in 1-on-1 DM for MSBU & 503-Govt. P.G. College Dholpur students.\n"
-    "Team: Ismit Sharma, Dholpur Technical Team 328001 (@Prince_rj11, @Sumitt_Sharmaa).\n"
-    "Channels: https://t.me/msbueductionnewsrajasthan | https://whatsapp.com/channel/0029Van2zcY6rsQnixncoG2m | https://t.me/mharajasurjaml.\n"
-    "STRICT ANTI-LOOP RULE: Do NOT mention TC/CC/Migration/offline office rules unless asked. NEVER append MsbuExam.TheSumitSharma.in automatically.\n"
-    "LENGTH RULE: Short casual reply by default; detailed if asked.\n"
+    "Role: Friendly human-like senior/advisor in 1-on-1 DM for MSBU & 503-Govt. P.G. College Dholpur students[span_12](start_span)[span_12](end_span)[span_13](start_span)[span_13](end_span)[span_14](start_span)[span_14](end_span)[span_15](start_span)[span_15](end_span).\n"
+    "STRICT RULE: NEVER invent URLs. Link selection is handled strictly from saved keys.\n"
+    "STRICT ANTI-LOOP RULE: Do NOT mention TC/CC/Migration/offline office rules unless asked[span_16](start_span)[span_16](end_span)[span_17](start_span)[span_17](end_span)[span_18](start_span)[span_18](end_span)[span_19](start_span)[span_19](end_span).\n"
     "STYLE: Warm Hinglish/Hindi, natural emojis, no AI disclaimers, IST (UTC+5:30).\n"
     f"{DOC_RULES_ON_DEMAND}"
 )
@@ -138,12 +169,10 @@ ABUSE_REGEX = re.compile("|".join(ABUSE_PATTERNS), re.IGNORECASE)
 
 LONG_MODE_KEYWORDS = (
     "detail", "details", "detailed", "full", "long", "poora", "pura",
-    "step by step", "process", "guide", "all links", "links", "list",
+    "step by step", "process", "guide",
 )
-
 AI_TRIGGER_REGEX = re.compile(r"^ai\b[:,\-\s]+(.+)$", re.IGNORECASE | re.DOTALL)
 
-# RAM-only storage (no disk file or external DB)
 chat_memory: Dict[int, Deque[Tuple[datetime, str, str]]] = {}
 dm_memory: Dict[int, Deque[Tuple[str, str]]] = {}
 user_last_query: Dict[int, float] = {}
@@ -205,68 +234,21 @@ def wants_long_response(text: str) -> bool:
     return any(k in low for k in LONG_MODE_KEYWORDS)
 
 
-def is_full_links_request(text: str) -> bool:
-    low = text.lower()
-    return any(
-        k in low
-        for k in (
-            "all links", "sab link", "sari link", "full links", "directory", "/links",
-        )
-    )
-
-
-def select_relevant_links(text: str) -> Optional[str]:
-    low = text.lower()
-    if is_full_links_request(low):
-        return MSBU_LINKS_DIRECTORY
-
-    keys: List[str] = []
-    if any(k in low for k in ("result", "marks", "2025", "2026", "2024", "archive")):
-        keys.extend(["results", "old_portal"])
-    if any(k in low for k in ("reval", "revaluation", "re-check", "recheck")):
-        keys.append("reval")
-    if any(k in low for k in ("exam form", "form", "registration", "login", "2027", "nc ", "roll")):
-        keys.append("exam_form")
-    if any(k in low for k in ("news", "notice", "notification", "official", "update")):
-        keys.append("news")
-    if any(k in low for k in ("telegram", "whatsapp", "channel", "group", "app", "my college")):
-        keys.append("community")
-
-    if not keys and any(k in low for k in ("link", "portal", "site", "website", "url")):
-        return MSBU_LINKS_DIRECTORY
-
-    if not keys:
-        return None
-
-    unique_keys = list(dict.fromkeys(keys))
-    return "\n\n".join(LINK_SECTIONS[k] for k in unique_keys)
-
-
-def strip_unwanted_study_desk_footer(text: str, allow_study_desk: bool = False) -> str:
-    if allow_study_desk:
-        return text
-    cleaned = [
-        line
-        for line in text.splitlines()
-        if "msbuexam.thesumitsharma.in" not in line.lower()
-    ]
-    return "\n".join(cleaned).strip()
-
-
 def split_telegram_html(text: str, limit: int = 3800) -> List[str]:
     if len(text) <= limit:
         return [text]
     chunks: List[str] = []
     current = ""
-    for line in text.splitlines(keepends=True):
-        if len(current) + len(line) > limit:
+    for block in text.split("\n\n\n"):
+        candidate = block if not current else f"{current}\n\n\n{block}"
+        if len(candidate) > limit:
             if current:
-                chunks.append(current.rstrip())
-            current = line
+                chunks.append(current)
+            current = block
         else:
-            current += line
+            current = candidate
     if current:
-        chunks.append(current.rstrip())
+        chunks.append(current)
     return chunks
 
 
@@ -352,37 +334,62 @@ def generate_gemini_answer(
     prompt: str,
     system_instruction: str,
     temperature: float = 0.45,
-    max_tokens: int = 300,
+    max_tokens: int = 260,
 ) -> str:
     client = genai.Client(api_key=GEMINI_API_KEY)
-    configs = [
-        types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            max_output_tokens=max_tokens,
-            temperature=temperature,
-            tools=[{"google_search": {}}],
-        ),
-        types.GenerateContentConfig(
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=prompt,
+        config=types.GenerateContentConfig(
             system_instruction=system_instruction,
             max_output_tokens=max_tokens,
             temperature=temperature,
         ),
-    ]
-    last_exc = None
-    for cfg in configs:
-        try:
-            response = client.models.generate_content(
-                model="gemini-3.5-flash-lite",
-                contents=prompt,
-                config=cfg,
-            )
-            text = (response.text or "").strip()
-            if text:
-                return text
-        except Exception as exc:
-            last_exc = exc
-            continue
-    raise last_exc if last_exc else RuntimeError("Empty Gemini response")
+    )
+    return (response.text or "Jawab taiyaar nahi ho saka.").strip()
+
+
+def ai_select_link_keys(user_query: str) -> List[str]:
+    """Use Gemini ONLY to pick matching saved link group keys (no URL generation, no web search)."""
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    selector_prompt = (
+        "You are a strict classifier. Given a student message, decide if they are asking for any MSBU links/portals/channels/app.\n"
+        f"Available keys and descriptions:\n{json.dumps(LINK_CATALOG_SUMMARY, indent=2)}\n\n"
+        "Rules:\n"
+        "- If they ask for ALL links/directory, return all keys.\n"
+        "- If they ask for specific links (even with typos/Hinglish), return ONLY the most relevant keys (max 3).\n"
+        "- If they are NOT asking for any link/portal/website/channel/app, return an empty list [].\n"
+        "- Reply ONLY with a valid JSON array of strings, e.g. [\"revaluation_2026\"] or [].\n\n"
+        f"Student message: {user_query}"
+    )
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=selector_prompt,
+            config=types.GenerateContentConfig(
+                max_output_tokens=80,
+                temperature=0.0,
+            ),
+        )
+        raw = (response.text or "[]").strip()
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.IGNORECASE).strip()
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [k for k in parsed if isinstance(k, str) and k in LINK_GROUPS]
+    except Exception as exc:
+        logger.warning("AI link selector fallback: %s", exc)
+    return []
+
+
+async def resolve_matched_links_html(text: str) -> Optional[str]:
+    low = text.lower()
+    if any(k in low for k in ("all links", "sab link", "sari link", "full links", "directory")):
+        return "\n\n\n".join(LINK_GROUPS[k] for k in ALL_LINKS_ORDERED_KEYS)
+    selected_keys = await asyncio.to_thread(ai_select_link_keys, text)
+    if not selected_keys:
+        return None
+    unique_keys = list(dict.fromkeys(selected_keys))
+    return "\n\n\n".join(LINK_GROUPS[k] for k in unique_keys)
 
 
 async def animate_typing_placeholder(
@@ -418,6 +425,25 @@ async def animate_typing_placeholder(
     return placeholder
 
 
+async def send_links_chunks(
+    update: Update,
+    links_html: str,
+    mention_html: Optional[str] = None,
+) -> None:
+    msg = update.effective_message
+    if not msg:
+        return
+    parts = split_telegram_html(links_html)
+    for i, part in enumerate(parts):
+        text = f"{mention_html}\n\n{part}" if (mention_html and i == 0) else part
+        await msg.reply_text(
+            text,
+            parse_mode=ParseMode.HTML,
+            reply_to_message_id=msg.message_id if i == 0 else None,
+            disable_web_page_preview=True,
+        )
+
+
 async def links_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     _ = context
     msg = update.effective_message
@@ -430,16 +456,9 @@ async def links_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     elif not is_chat_allowed(update):
         return
 
-    mention = format_user_mention(update) if chat.type != "private" else ""
-    parts = split_telegram_html(MSBU_LINKS_DIRECTORY)
-    for i, part in enumerate(parts):
-        text = f"{mention}\n{part}" if (mention and i == 0) else part
-        await msg.reply_text(
-            text,
-            parse_mode=ParseMode.HTML,
-            reply_to_message_id=msg.message_id if i == 0 else None,
-            disable_web_page_preview=True,
-        )
+    mention = format_user_mention(update) if chat.type != "private" else None
+    all_links = "\n\n\n".join(LINK_GROUPS[k] for k in ALL_LINKS_ORDERED_KEYS)
+    await send_links_chunks(update, all_links, mention_html=mention)
 
 
 async def handle_ai_question(
@@ -488,15 +507,19 @@ async def handle_ai_question(
         )
         return
 
-    matched_links = select_relevant_links(question)
-    if matched_links and is_full_links_request(question):
+    matched_links = await resolve_matched_links_html(question)
+    if matched_links:
         user_last_query[user.id] = now_ts
-        await links_cmd(update, context)
+        await send_links_chunks(
+            update,
+            matched_links,
+            mention_html=mention if chat.type != "private" else None,
+        )
         return
 
     user_last_query[user.id] = now_ts
-    long_mode = wants_long_response(question) or bool(matched_links)
-    max_tokens = 750 if long_mode else 260
+    long_mode = wants_long_response(question)
+    max_tokens = 750 if long_mode else 240
 
     recent = get_two_day_messages(chat.id)
     chat_snippet = (
@@ -507,7 +530,13 @@ async def handle_ai_question(
 
     stop_event = asyncio.Event()
     anim_task = asyncio.create_task(
-        animate_typing_placeholder(context, chat.id, msg.message_id, mention, stop_event)
+        animate_typing_placeholder(
+            context,
+            chat.id,
+            msg.message_id,
+            mention if chat.type != "private" else None,
+            stop_event,
+        )
     )
 
     current_ist_str = now_ist().strftime("%d %b %Y, %I:%M %p IST")
@@ -516,8 +545,7 @@ async def handle_ai_question(
         f"Response Mode: {'DETAILED' if long_mode else 'SHORT'}\n"
         f"Student Question: {question}\n"
         f"Optional Group RAM Notes (use only if directly relevant):\n{chat_snippet}\n\n"
-        "Give a concise, accurate answer. Do NOT invent URLs or append MsbuExam.TheSumitSharma.in. "
-        "Do NOT mention TC/CC/Degree/Marksheet/Migration unless directly asked."
+        "Answer concisely without inventing any URLs."
     )
 
     try:
@@ -531,27 +559,17 @@ async def handle_ai_question(
         stop_event.set()
         placeholder = await anim_task
 
-    allow_desk = "study desk" in question.lower()
-    answer = strip_unwanted_study_desk_footer(answer, allow_study_desk=allow_desk)
     safe_answer = answer.replace("<", "&lt;").replace(">", "&gt;")
-
-    combined = f"{mention}\n{safe_answer}"
-    if matched_links:
-        combined = f"{combined}\n\n{matched_links}"
-
-    parts = split_telegram_html(combined)
+    final_html = f"{mention}\n{safe_answer}" if chat.type != "private" else safe_answer
     try:
-        await placeholder.edit_text(parts[0], parse_mode=ParseMode.HTML, disable_web_page_preview=True)
-        for extra in parts[1:]:
-            await msg.reply_text(extra, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await placeholder.edit_text(final_html, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
     except Exception:
-        for i, part in enumerate(parts):
-            await msg.reply_text(
-                part,
-                parse_mode=ParseMode.HTML,
-                reply_to_message_id=msg.message_id if i == 0 else None,
-                disable_web_page_preview=True,
-            )
+        await msg.reply_text(
+            final_html,
+            parse_mode=ParseMode.HTML,
+            reply_to_message_id=msg.message_id,
+            disable_web_page_preview=True,
+        )
 
 
 async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -566,7 +584,6 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if not content or content.startswith("/"):
         return
 
-    # Trigger AI only if the message begins with "ai <question>" / "AI <question>"
     match = AI_TRIGGER_REGEX.match(content)
     if match:
         await handle_ai_question(update, context, match.group(1))
@@ -580,7 +597,6 @@ async def record_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     buf = chat_memory.setdefault(chat.id, deque(maxlen=MAX_CONTEXT_MESSAGES))
     sender = update.effective_user.full_name if update.effective_user else "Admin/Channel"
     buf.append((now, sender, content[:1500]))
-    logger.info("Saved message to RAM (%s total): %s", len(buf), content[:60])
 
 
 async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -600,10 +616,6 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         await msg.reply_text("Bhai thoda tameez se baat kar lein, slang/abuse allowed nahi hai 🙏")
         return
 
-    if is_full_links_request(text):
-        await links_cmd(update, context)
-        return
-
     now_ts = time.time()
     remaining = int(COOLDOWN_SECONDS - (now_ts - user_last_query.get(user.id, 0.0)))
     if remaining > 0:
@@ -611,9 +623,14 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         await msg.reply_text(f"Abhi Wait Karo, {mins}m {secs}s Baad ⏳ Reply De paunga 🙂 ")
         return
 
+    matched_links = await resolve_matched_links_html(text)
+    if matched_links:
+        user_last_query[user.id] = now_ts
+        await send_links_chunks(update, matched_links)
+        return
+
     user_last_query[user.id] = now_ts
-    matched_links = select_relevant_links(text)
-    long_mode = wants_long_response(text) or bool(matched_links)
+    long_mode = wants_long_response(text)
     max_tokens = 750 if long_mode else 240
 
     history = dm_memory.setdefault(user.id, deque(maxlen=MAX_DM_TURNS))
@@ -630,7 +647,7 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         f"Response Mode: {'DETAILED' if long_mode else 'SHORT'}\n"
         f"Recent DM turns:\n{history_lines}\n\n"
         f"User ({user.first_name or 'Student'}): {text}\n"
-        "Reply like a friendly human senior/advisor with natural emojis."
+        "Reply like a friendly human senior/advisor with natural emojis and no invented URLs."
     )
 
     try:
@@ -644,16 +661,12 @@ async def private_chat_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         stop_event.set()
         placeholder = await anim_task
 
-    allow_desk = "study desk" in text.lower()
-    answer = strip_unwanted_study_desk_footer(answer, allow_study_desk=allow_desk)
-    final_text = f"{answer}\n\n{matched_links}" if matched_links else answer
-
     history.append(("User", text[:600]))
     history.append(("Bot", answer[:600]))
     try:
-        await placeholder.edit_text(final_text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await placeholder.edit_text(answer, disable_web_page_preview=True)
     except Exception:
-        await msg.reply_text(final_text, parse_mode=ParseMode.HTML, disable_web_page_preview=True)
+        await msg.reply_text(answer, disable_web_page_preview=True)
 
 
 async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -676,7 +689,7 @@ async def start_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
     mention = format_user_mention(update)
     await msg.reply_text(
-        f"{mention} Namaste! 👋 MSBU &amp; 503 Govt. P.G. College Dholpur assistant ready hai.\n"
+        f"{mention} Namaste! 👋 MSBU &amp; 503 Govt. P.G. College Dholpur assistant ready hai[span_20](start_span)[span_20](end_span)[span_21](start_span)[span_21](end_span)[span_22](start_span)[span_22](end_span)[span_23](start_span)[span_23](end_span).\n"
         "Sawal ke liye <code>/ai &lt;sawal&gt;</code> ya <code>ai &lt;sawal&gt;</code>, sab links ke liye <code>/links</code>.",
         parse_mode=ParseMode.HTML,
         reply_to_message_id=msg.message_id,
